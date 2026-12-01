@@ -1,0 +1,5 @@
+# Every change needs a review from an owner. Add teammates here as the team grows.
+*                                   @teva-12
+/src/Platform.Api/Migrations/       @teva-12
+/src/Platform.Api/Modules/Identity/ @teva-12
+/src/Platform.Api/Modules/Tenancy/  @teva-12
