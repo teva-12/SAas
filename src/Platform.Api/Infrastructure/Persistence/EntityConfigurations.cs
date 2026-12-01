@@ -56,19 +56,82 @@ public sealed class TenantMembershipConfiguration : IEntityTypeConfiguration<Ten
     }
 }
 
+// Tenant integrity is enforced in the database too: child rows reference their parent through
+// (TenantId, Id) composite keys, so a variant can never point at another tenant's product.
+public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
+{
+    public void Configure(EntityTypeBuilder<Category> b)
+    {
+        b.ToTable("Categories");
+        b.HasKey(x => x.CategoryId);
+        b.HasAlternateKey(x => new { x.TenantId, x.CategoryId });
+        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Slug).HasMaxLength(220).IsRequired();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Parent).WithMany().HasForeignKey(x => new { x.TenantId, x.ParentId })
+            .HasPrincipalKey(x => new { x.TenantId, x.CategoryId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.Slug }).IsUnique();
+    }
+}
+
 public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     public void Configure(EntityTypeBuilder<Product> b)
     {
         b.ToTable("Products");
         b.HasKey(x => x.ProductId);
+        b.HasAlternateKey(x => new { x.TenantId, x.ProductId });
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.Slug).HasMaxLength(220).IsRequired();
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.PublishedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Category).WithMany().HasForeignKey(x => new { x.TenantId, x.CategoryId })
+            .HasPrincipalKey(x => new { x.TenantId, x.CategoryId }).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.TenantId, x.Slug }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc }).IsDescending(false, false, true);
+        b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc, x.ProductId }).IsDescending(false, true, true); // keyset paging
+    }
+}
+
+public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<ProductVariant>
+{
+    public void Configure(EntityTypeBuilder<ProductVariant> b)
+    {
+        b.ToTable("ProductVariants", t => t.HasCheckConstraint("CK_ProductVariants_Price", "[PriceMinor] > 0"));
+        b.HasKey(x => x.VariantId);
+        b.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+        b.Property(x => x.Size).HasMaxLength(32);
+        b.Property(x => x.Color).HasMaxLength(32);
+        b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Product).WithMany(p => p.Variants).HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.ProductId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.TenantId, x.Sku }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.IsActive });
+    }
+}
+
+public sealed class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
+{
+    public void Configure(EntityTypeBuilder<ProductImage> b)
+    {
+        b.ToTable("ProductImages");
+        b.HasKey(x => x.ImageId);
+        b.Property(x => x.Url).HasMaxLength(2048).IsRequired();
+        b.Property(x => x.AltText).HasMaxLength(200);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Product).WithMany(p => p.Images).HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.ProductId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.SortOrder });
     }
 }
 

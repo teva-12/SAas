@@ -29,7 +29,7 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPermitPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 var app = builder.Build();
@@ -50,7 +50,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapTenantEndpoints();
 app.MapMerchantEndpoints();
-app.MapGet("/api/v1/storefront/whoami", (ITenantContext t) => Results.Ok(new { t.TenantId, t.Source }));
+app.MapStorefrontEndpoints();
 
 app.Run();
 
