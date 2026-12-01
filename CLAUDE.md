@@ -16,7 +16,7 @@ ASP.NET Core 10 (minimal APIs), EF Core 10, SQL Server; React 18 + Vite in `web/
 ## Current state
 See `docs/architecture.md` (module status) and `docs/ROADMAP.md` (milestones, M1 backlog in order). Update the "Current focus" line below at the end of every work session.
 
-**Current focus:** M1 commerce core. Next: inventory with reservation, then cart, cash-on-delivery checkout, orders.
+**Current focus:** M1 commerce core. Done: inventory (stock, ledger, atomic reservations, ADR 0008). Next: cart, cash-on-delivery checkout, orders.
 
 ## Environment (owner's machine)
 Windows, Developer PowerShell. SQL Server on `.` with Windows auth. Databases: `FashionPlatform` (dev) and `FashionPlatform_Tests` (wiped by tests; never point tests elsewhere). Secrets via `dotnet user-secrets` (`Jwt:SigningKey`, `ConnectionStrings:Platform`). Dev API: `http://localhost:51520`. Web: `http://localhost:5173`.
@@ -30,6 +30,9 @@ dotnet ef database update --project src/Platform.Api
 dotnet run --project src/Platform.Api
 cd web; npm install; npm run dev
 ```
+
+## Workflow
+Small team: work on `main` and push directly. Run `dotnet test` before every push, check the Actions tab after, and fix a red build before any new work. Never force-push `main`. Move to branches and pull requests when the first real merchant goes live.
 
 ## Non-negotiable rules
 1. Tenant isolation: `ITenantOwned`, composite `(TenantId, Id)` foreign keys, HTTP-level isolation test for every new endpoint family (ADR 0002).

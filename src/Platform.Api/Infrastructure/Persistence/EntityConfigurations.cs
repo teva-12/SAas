@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Domain;
+using Platform.Modules.Inventory.Domain;
 using Platform.Modules.Tenancy.Domain;
 
 namespace Platform.Infrastructure.Persistence;
@@ -104,6 +105,7 @@ public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<Produ
     {
         b.ToTable("ProductVariants", t => t.HasCheckConstraint("CK_ProductVariants_Price", "[PriceMinor] > 0"));
         b.HasKey(x => x.VariantId);
+        b.HasAlternateKey(x => new { x.TenantId, x.VariantId });
         b.Property(x => x.Sku).HasMaxLength(64).IsRequired();
         b.Property(x => x.Size).HasMaxLength(32);
         b.Property(x => x.Color).HasMaxLength(32);
@@ -167,5 +169,50 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
         b.HasIndex(x => x.TokenHash).IsUnique();
         b.HasIndex(x => x.FamilyId);
         b.HasIndex(x => x.UserId);
+    }
+}
+
+public sealed class InventoryItemConfiguration : IEntityTypeConfiguration<InventoryItem>
+{
+    public void Configure(EntityTypeBuilder<InventoryItem> b)
+    {
+        // The database itself refuses stock that goes negative or reserves more than is on hand.
+        b.ToTable("InventoryItems", t => t.HasCheckConstraint("CK_InventoryItems_Stock", "[OnHand] >= 0 AND [Reserved] >= 0 AND [Reserved] <= [OnHand]"));
+        b.HasKey(x => x.VariantId);
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => new { x.TenantId, x.VariantId })
+            .HasPrincipalKey(v => new { v.TenantId, v.VariantId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class StockMovementConfiguration : IEntityTypeConfiguration<StockMovement>
+{
+    public void Configure(EntityTypeBuilder<StockMovement> b)
+    {
+        b.ToTable("StockMovements", t => t.HasCheckConstraint("CK_StockMovements_Delta", "[Delta] <> 0"));
+        b.HasKey(x => x.MovementId);
+        b.Property(x => x.Reference).HasMaxLength(64);
+        b.Property(x => x.Note).HasMaxLength(200);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => new { x.TenantId, x.VariantId })
+            .HasPrincipalKey(v => new { v.TenantId, v.VariantId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.VariantId, x.CreatedAtUtc }).IsDescending(false, false, true);
+    }
+}
+
+public sealed class StockReservationConfiguration : IEntityTypeConfiguration<StockReservation>
+{
+    public void Configure(EntityTypeBuilder<StockReservation> b)
+    {
+        b.ToTable("StockReservations", t => t.HasCheckConstraint("CK_StockReservations_Quantity", "[Quantity] > 0"));
+        b.HasKey(x => x.ReservationId);
+        b.Property(x => x.ExpiresAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => new { x.TenantId, x.VariantId })
+            .HasPrincipalKey(v => new { v.TenantId, v.VariantId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.VariantId, x.Status, x.ExpiresAtUtc });
     }
 }

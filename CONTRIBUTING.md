@@ -3,10 +3,10 @@
 This is a very small team, so the process is light but not optional.
 
 ## Workflow
-1. Branch from `main`: `feature/<topic>`, `fix/<topic>` or `chore/<topic>`.
-2. Keep changes small and focused.
-3. Open a pull request even when working alone: it triggers CI and leaves a history. **CI must be green to merge.** An approval is not required while there is one developer; use the checklist in the template as a self-review, and ask Claude to review the diff for anything risky (migrations, auth, tenancy).
-4. Squash merge. Commit messages follow Conventional Commits: `feat(catalog): ...`, `fix(identity): ...`, `docs: ...`, `chore: ...`.
+1. Work on `main` and push directly: the team is tiny and speed matters right now.
+2. Before every push run `dotnet test` (and `npm run build` if `web/` changed). After the push, check the **Actions** tab. A red build is fixed before any new work starts.
+3. Never `git push --force` on `main`. Commit messages follow Conventional Commits: `feat(inventory): ...`, `fix(identity): ...`, `docs: ...`, `chore: ...`.
+4. When the first real merchant goes live, switch to short-lived branches and pull requests with CI as a required check, so a broken change can never reach a customer.
 
 ## Local setup
 ```powershell

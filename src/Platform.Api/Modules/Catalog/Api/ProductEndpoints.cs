@@ -4,6 +4,7 @@ using Platform.Infrastructure.Persistence;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Infrastructure;
+using Platform.Modules.Inventory.Domain;
 
 namespace Platform.Modules.Catalog.Api;
 
@@ -253,6 +254,8 @@ public static class ProductEndpoints
         if (v is null) return Results.NotFound();
         if (v.IsActive && await WouldLeaveActiveProductWithoutVariants(db, id, variantId, ct))
             return Conflict("Unpublish the product before deleting its last active variant.");
+        if (await db.InventoryItems.AnyAsync(i => i.VariantId == variantId, ct))
+            return Conflict("This variant has stock history. Deactivate it instead of deleting it.");
         db.ProductVariants.Remove(v); // TODO(orders): once orders reference variants, switch to deactivate-only
         await db.SaveChangesAsync(ct);
         return Results.NoContent();

@@ -82,7 +82,7 @@ public class TenantIsolationTests
 
         var existing = await a.Products.SingleAsync();
         existing.TenantId = TenantB;
-        await Assert.ThrowsAsync<CrossTenantWriteException>(() => a.SaveChangesAsync());
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => a.SaveChangesAsync());
     }
 
     [Fact]

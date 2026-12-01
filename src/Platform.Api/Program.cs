@@ -6,6 +6,8 @@ using Platform.Infrastructure.Persistence;
 using Platform.Modules.Catalog.Api;
 using Platform.Modules.Identity.Api;
 using Platform.Modules.Identity.Infrastructure;
+using Platform.Modules.Inventory.Api;
+using Platform.Modules.Inventory.Application;
 using Platform.Modules.Tenancy.Api;
 using Platform.Modules.Tenancy.Infrastructure;
 
@@ -20,6 +22,7 @@ builder.Services.AddDbContext<PlatformDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Platform")));
 
 builder.Services.AddIdentityModule(builder.Configuration);
+builder.Services.AddScoped<InventoryService>();
 builder.Services.AddProblemDetails();
 
 // Auth endpoints: 10 requests/minute per IP (spec 16.1). Behind a reverse proxy, configure
@@ -50,6 +53,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapTenantEndpoints();
 app.MapMerchantEndpoints();
+app.MapInventoryEndpoints();
 app.MapStorefrontEndpoints();
 
 app.Run();

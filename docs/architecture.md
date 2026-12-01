@@ -14,7 +14,7 @@ flowchart LR
     TEN[Tenancy]
     IDN[Identity]
     CAT[Catalog]
-    INV[Inventory - planned]
+    INV[Inventory]
     ORD[Orders - planned]
     PAY[Payments - planned]
     SHP[Shipping - planned]
@@ -37,7 +37,8 @@ flowchart LR
 | Identity | Built, tested |
 | Catalog (products, variants, categories, images, storefront API) | Built, HTTP-level tests |
 | Try-on web prototype (`web/`) | Working prototype |
-| Inventory, cart, checkout, orders | Next |
+| Inventory (stock, ledger, atomic reservations) | Built, concurrency-tested |
+| Cart, checkout, orders | Next |
 | Payments, shipping, notifications, billing, analytics | Later |
 
 ## Data rules

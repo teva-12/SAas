@@ -8,7 +8,8 @@ Multi-tenant SaaS that lets fashion merchants run an online store with orders, i
 | Identity and permissions | Built, tested |
 | Catalogue and storefront API | Built, HTTP-level tests |
 | Try-on web prototype | Working prototype in `web/` |
-| Inventory, cart, checkout, orders | Next (see `docs/ROADMAP.md`) |
+| Inventory with atomic reservations | Built, concurrency-tested |
+| Cart, checkout, orders | Next (see `docs/ROADMAP.md`) |
 
 ## Repository layout
 - `src/Platform.Api`: ASP.NET Core API, modules under `Modules/`, EF Core migrations

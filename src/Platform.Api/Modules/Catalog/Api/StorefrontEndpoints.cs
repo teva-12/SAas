@@ -66,11 +66,14 @@ public static class StorefrontEndpoints
                 .FirstOrDefaultAsync(x => x.Slug == s && x.Status == ProductStatus.Active, ct);
             var variants = p?.Variants.Where(v => v.IsActive).OrderBy(v => v.PriceMinor).ToList();
             if (p is null || variants is not { Count: > 0 }) return Results.NotFound();
+            var ids = variants.Select(v => v.VariantId).ToList();
+            var available = await db.InventoryItems.AsNoTracking().Where(i => ids.Contains(i.VariantId))
+                .ToDictionaryAsync(i => i.VariantId, i => i.OnHand - i.Reserved, ct);
             return Results.Ok(new
             {
                 p.ProductId, p.Name, p.Slug, p.Description,
                 Category = p.Category is null ? null : new { p.Category.Name, p.Category.Slug },
-                Variants = variants.Select(v => new { v.VariantId, v.Sku, v.Size, v.Color, v.PriceMinor, v.CompareAtPriceMinor, v.CurrencyCode }),
+                Variants = variants.Select(v => new { v.VariantId, v.Sku, v.Size, v.Color, v.PriceMinor, v.CompareAtPriceMinor, v.CurrencyCode, InStock = available.GetValueOrDefault(v.VariantId) > 0 }),
                 Images = p.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Url, i.AltText })
             });
         });
