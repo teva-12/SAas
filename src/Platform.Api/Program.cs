@@ -8,6 +8,8 @@ using Platform.Modules.Identity.Api;
 using Platform.Modules.Identity.Infrastructure;
 using Platform.Modules.Inventory.Api;
 using Platform.Modules.Inventory.Application;
+using Platform.Modules.Orders.Api;
+using Platform.Modules.Orders.Application;
 using Platform.Modules.Tenancy.Api;
 using Platform.Modules.Tenancy.Infrastructure;
 
@@ -23,6 +25,8 @@ builder.Services.AddDbContext<PlatformDbContext>(o =>
 
 builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<CheckoutService>();
+builder.Services.AddScoped<OrderService>();
 builder.Services.AddProblemDetails();
 
 // Auth endpoints: 10 requests/minute per IP (spec 16.1). Behind a reverse proxy, configure
@@ -33,6 +37,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPermitPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("checkout", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:CheckoutPermitPerMinute", 20), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 var app = builder.Build();
@@ -54,6 +61,7 @@ app.MapAuthEndpoints();
 app.MapTenantEndpoints();
 app.MapMerchantEndpoints();
 app.MapInventoryEndpoints();
+app.MapOrderEndpoints();
 app.MapStorefrontEndpoints();
 
 app.Run();

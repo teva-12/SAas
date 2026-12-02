@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Inventory.Domain;
+using Platform.Modules.Orders.Domain;
 using Platform.Modules.Tenancy.Domain;
 
 namespace Platform.Infrastructure.Persistence;
@@ -214,5 +215,83 @@ public sealed class StockReservationConfiguration : IEntityTypeConfiguration<Sto
         b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => new { x.TenantId, x.VariantId })
             .HasPrincipalKey(v => new { v.TenantId, v.VariantId }).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.TenantId, x.VariantId, x.Status, x.ExpiresAtUtc });
+    }
+}
+
+public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
+{
+    public void Configure(EntityTypeBuilder<Order> b)
+    {
+        b.ToTable("Orders", t => t.HasCheckConstraint("CK_Orders_Amounts",
+            "[SubtotalMinor] >= 0 AND [ShippingMinor] >= 0 AND [TotalMinor] = [SubtotalMinor] + [ShippingMinor]"));
+        b.HasKey(x => x.OrderId);
+        b.HasAlternateKey(x => new { x.TenantId, x.OrderId });
+        b.Property(x => x.CustomerName).HasMaxLength(100).IsRequired();
+        b.Property(x => x.CustomerPhone).HasMaxLength(20).IsRequired();
+        b.Property(x => x.CustomerEmail).HasMaxLength(254);
+        b.Property(x => x.ShipGovernorate).HasMaxLength(60).IsRequired();
+        b.Property(x => x.ShipCity).HasMaxLength(60).IsRequired();
+        b.Property(x => x.ShipAddress).HasMaxLength(200).IsRequired();
+        b.Property(x => x.ShipNotes).HasMaxLength(300);
+        b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
+        b.Property(x => x.IdempotencyKey).HasMaxLength(64);
+        b.Property(x => x.CancelReason).HasMaxLength(200);
+        foreach (var p in new[] { nameof(Order.CreatedAtUtc), nameof(Order.UpdatedAtUtc), nameof(Order.ConfirmedAtUtc), nameof(Order.ShippedAtUtc),
+                                  nameof(Order.DeliveredAtUtc), nameof(Order.CashCollectedAtUtc), nameof(Order.CancelledAtUtc) })
+            b.Property(p).HasColumnType("datetime2(3)");
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.Number }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
+        b.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc }).IsDescending(false, false, true);
+        b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc, x.OrderId }).IsDescending(false, true, true);
+    }
+}
+
+public sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
+{
+    public void Configure(EntityTypeBuilder<OrderLine> b)
+    {
+        b.ToTable("OrderLines", t => t.HasCheckConstraint("CK_OrderLines_Amounts",
+            "[Quantity] > 0 AND [UnitPriceMinor] > 0 AND [LineTotalMinor] = [UnitPriceMinor] * [Quantity]"));
+        b.HasKey(x => x.OrderLineId);
+        b.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+        b.Property(x => x.Size).HasMaxLength(32);
+        b.Property(x => x.Color).HasMaxLength(32);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Order).WithMany(o => o.Lines).HasForeignKey(x => new { x.TenantId, x.OrderId })
+            .HasPrincipalKey(o => new { o.TenantId, o.OrderId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => new { x.TenantId, x.VariantId })
+            .HasPrincipalKey(v => new { v.TenantId, v.VariantId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.OrderId });
+    }
+}
+
+public sealed class OrderEventConfiguration : IEntityTypeConfiguration<OrderEvent>
+{
+    public void Configure(EntityTypeBuilder<OrderEvent> b)
+    {
+        b.ToTable("OrderEvents");
+        b.HasKey(x => x.EventId);
+        b.Property(x => x.Note).HasMaxLength(200);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Order).WithMany(o => o.Events).HasForeignKey(x => new { x.TenantId, x.OrderId })
+            .HasPrincipalKey(o => new { o.TenantId, o.OrderId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.TenantId, x.OrderId, x.CreatedAtUtc });
+    }
+}
+
+public sealed class StoreSettingsConfiguration : IEntityTypeConfiguration<StoreSettings>
+{
+    public void Configure(EntityTypeBuilder<StoreSettings> b)
+    {
+        b.ToTable("StoreSettings", t => t.HasCheckConstraint("CK_StoreSettings_Amounts",
+            "[ShippingFeeMinor] >= 0 AND ([FreeShippingOverMinor] IS NULL OR [FreeShippingOverMinor] > 0)"));
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.TenantId).ValueGeneratedNever();
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

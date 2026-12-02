@@ -127,6 +127,34 @@ public sealed class InventoryService(PlatformDbContext db, TimeProvider clock)
         return true;
     }
 
+    /// <summary>Sells units straight from available stock. Must run inside the caller's transaction, which also saves the ledger row.
+    /// False when not enough is available: the caller then rolls everything back.</summary>
+    public async Task<bool> SellAsync(Guid variantId, int quantity, Guid orderId, DateTime now, CancellationToken ct)
+    {
+        var rows = await db.InventoryItems.Where(i => i.VariantId == variantId && i.OnHand - i.Reserved >= quantity)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.OnHand, i => i.OnHand - quantity).SetProperty(i => i.UpdatedAtUtc, now), ct);
+        if (rows == 0) return false;
+        db.StockMovements.Add(new StockMovement
+        {
+            MovementId = Guid.NewGuid(), VariantId = variantId, Delta = -quantity, Reason = StockReason.Sale,
+            Reference = orderId.ToString(), CreatedAtUtc = now
+        });
+        return true;
+    }
+
+    /// <summary>Puts units back after a cancellation or return. Must run inside the caller's transaction.</summary>
+    public async Task RestockAsync(Guid variantId, int quantity, Guid orderId, DateTime now, CancellationToken ct)
+    {
+        var rows = await db.InventoryItems.Where(i => i.VariantId == variantId)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.OnHand, i => i.OnHand + quantity).SetProperty(i => i.UpdatedAtUtc, now), ct);
+        if (rows == 0) throw new InvalidOperationException("Cannot restock a variant that has no stock record.");
+        db.StockMovements.Add(new StockMovement
+        {
+            MovementId = Guid.NewGuid(), VariantId = variantId, Delta = quantity, Reason = StockReason.Return,
+            Reference = orderId.ToString(), CreatedAtUtc = now
+        });
+    }
+
     // Must run inside the caller's transaction.
     private async Task ExpireDueAsync(Guid variantId, DateTime now, CancellationToken ct)
     {

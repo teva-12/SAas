@@ -4,6 +4,7 @@ using Platform.BuildingBlocks.TenantContext;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Inventory.Domain;
+using Platform.Modules.Orders.Domain;
 using Platform.Modules.Tenancy.Domain;
 
 namespace Platform.Infrastructure.Persistence;
@@ -26,6 +27,10 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<OrderEvent> OrderEvents => Set<OrderEvent>();
+    public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 

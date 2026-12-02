@@ -23,6 +23,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("Jwt__SigningKey", new string('t', 64));
         Environment.SetEnvironmentVariable("Tenancy__RootDomain", RootDomain);
         Environment.SetEnvironmentVariable("RateLimiting__AuthPermitPerMinute", "100000");
+        Environment.SetEnvironmentVariable("RateLimiting__CheckoutPermitPerMinute", "100000");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Testing");

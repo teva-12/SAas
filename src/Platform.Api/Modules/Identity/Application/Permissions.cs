@@ -7,12 +7,14 @@ public static class Permissions
     public const string CatalogWrite = "catalog.write";
     public const string OrdersRead = "orders.read";
     public const string OrdersRefund = "orders.refund";
+    public const string OrdersManage = "orders.manage";
+    public const string SettingsManage = "settings.manage";
     public const string InventoryAdjust = "inventory.adjust";
     public const string BillingManage = "billing.manage";
     public const string StaffInvite = "staff.invite";
 
     public static readonly IReadOnlyList<string> All =
-        [CatalogRead, CatalogWrite, OrdersRead, OrdersRefund, InventoryAdjust, BillingManage, StaffInvite];
+        [CatalogRead, CatalogWrite, OrdersRead, OrdersRefund, OrdersManage, SettingsManage, InventoryAdjust, BillingManage, StaffInvite];
 }
 
 /// <summary>
@@ -32,10 +34,10 @@ public static class Roles
     private static readonly Dictionary<string, HashSet<string>> Map = new()
     {
         [Owner] = [.. Permissions.All],
-        [StoreManager] = [Permissions.CatalogRead, Permissions.CatalogWrite, Permissions.OrdersRead, Permissions.InventoryAdjust],
+        [StoreManager] = [Permissions.CatalogRead, Permissions.CatalogWrite, Permissions.OrdersRead, Permissions.OrdersManage, Permissions.SettingsManage, Permissions.InventoryAdjust],
         [CatalogEditor] = [Permissions.CatalogRead, Permissions.CatalogWrite],
         [InventoryOperator] = [Permissions.CatalogRead, Permissions.InventoryAdjust],
-        [SupportAgent] = [Permissions.OrdersRead],
+        [SupportAgent] = [Permissions.OrdersRead, Permissions.OrdersManage],
         [Marketing] = [Permissions.CatalogRead],
     };
 

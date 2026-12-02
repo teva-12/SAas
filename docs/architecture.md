@@ -15,7 +15,7 @@ flowchart LR
     IDN[Identity]
     CAT[Catalog]
     INV[Inventory]
-    ORD[Orders - planned]
+    ORD[Orders and checkout]
     PAY[Payments - planned]
     SHP[Shipping - planned]
     BIL[Billing - planned]
@@ -38,7 +38,8 @@ flowchart LR
 | Catalog (products, variants, categories, images, storefront API) | Built, HTTP-level tests |
 | Try-on web prototype (`web/`) | Working prototype |
 | Inventory (stock, ledger, atomic reservations) | Built, concurrency-tested |
-| Cart, checkout, orders | Next |
+| Stateless cart quote, cash-on-delivery checkout, orders lifecycle, store settings | Built, concurrency-tested |
+| Merchant dashboard UI, storefront wired to the API | Next |
 | Payments, shipping, notifications, billing, analytics | Later |
 
 ## Data rules

@@ -16,7 +16,7 @@ ASP.NET Core 10 (minimal APIs), EF Core 10, SQL Server; React 18 + Vite in `web/
 ## Current state
 See `docs/architecture.md` (module status) and `docs/ROADMAP.md` (milestones, M1 backlog in order). Update the "Current focus" line below at the end of every work session.
 
-**Current focus:** M1 commerce core. Done: inventory (stock, ledger, atomic reservations, ADR 0008). Next: cart, cash-on-delivery checkout, orders.
+**Current focus:** M1 commerce core. Done: inventory (ADR 0008), cart quote, cash-on-delivery checkout, orders lifecycle (ADR 0009). Next: merchant dashboard (React) and wiring the storefront to the API.
 
 ## Environment (owner's machine)
 Windows, Developer PowerShell. SQL Server on `.` with Windows auth. Databases: `FashionPlatform` (dev) and `FashionPlatform_Tests` (wiped by tests; never point tests elsewhere). Secrets via `dotnet user-secrets` (`Jwt:SigningKey`, `ConnectionStrings:Platform`). Dev API: `http://localhost:51520`. Web: `http://localhost:5173`.
