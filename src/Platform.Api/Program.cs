@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Platform.BuildingBlocks.TenantContext;
@@ -44,6 +45,52 @@ builder.Services.AddRateLimiter(o =>
 
 var app = builder.Build();
 
+// `dotnet run --project src/Platform.Api -- seed-demo` fills the Development database with three fictional stores.
+if (args.Contains("seed-demo"))
+{
+    await Platform.Infrastructure.DemoSeeder.RunAsync(app.Services, app.Environment);
+    return;
+}
+
+// `... -- migrate` applies pending migrations and exits: the deployment runs it once before starting a new version.
+if (args.Contains("migrate"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.MigrateAsync();
+    Console.WriteLine("Database is up to date.");
+    return;
+}
+
+// Behind the reverse proxy (Caddy) the real client address arrives in X-Forwarded-For, which rate limiting needs.
+// Only switch this on when the API is reachable exclusively through the proxy. The Host header is never rewritten:
+// it selects the store.
+if (builder.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders"))
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+    forwarded.KnownNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
+
+// Every response carries a request id (also in the logs of that request), plus basic hardening headers.
+app.Use(async (ctx, next) =>
+{
+    var id = ctx.Request.Headers["X-Request-Id"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(id) || id.Length > 64) id = Guid.NewGuid().ToString("N");
+    ctx.Response.Headers["X-Request-Id"] = id;
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    if (ctx.Request.Path.StartsWithSegments("/api"))
+        ctx.Response.OnStarting(() =>
+        {
+            if (!ctx.Response.Headers.ContainsKey("Cache-Control")) ctx.Response.Headers["Cache-Control"] = "no-store";
+            return Task.CompletedTask;
+        });
+    var log = ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Request");
+    using (log.BeginScope(new Dictionary<string, object> { ["RequestId"] = id }))
+        await next();
+});
+
 app.UseExceptionHandler();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -62,6 +109,13 @@ app.MapTenantEndpoints();
 app.MapMerchantEndpoints();
 app.MapInventoryEndpoints();
 app.MapOrderEndpoints();
+app.MapTlsEndpoints();
+app.MapStaffEndpoints();
+
+// Probes for the load balancer and uptime monitoring. Live: the process answers. Ready: it can reach its database.
+app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health/ready", async (PlatformDbContext db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 app.MapStorefrontEndpoints();
 
 app.Run();

@@ -13,6 +13,7 @@ namespace IntegrationTests.Api;
 public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string RootDomain = "localtest.me";
+    public const string TlsKey = "test-ask-key";
 
     static ApiFixture()
     {
@@ -24,6 +25,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("Tenancy__RootDomain", RootDomain);
         Environment.SetEnvironmentVariable("RateLimiting__AuthPermitPerMinute", "100000");
         Environment.SetEnvironmentVariable("RateLimiting__CheckoutPermitPerMinute", "100000");
+        Environment.SetEnvironmentVariable("Tls__AskKey", TlsKey);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Testing");

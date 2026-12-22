@@ -5,6 +5,7 @@ using Platform.BuildingBlocks.Authorization;
 using Platform.BuildingBlocks.TenantContext;
 using Platform.Infrastructure.Persistence;
 using Platform.Modules.Catalog.Api;
+using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Infrastructure;
 using Platform.Modules.Orders.Application;
@@ -36,6 +37,7 @@ public static class OrderEndpoints
         m.MapPost("/orders/{id:guid}/returned", (Guid id, ClaimsPrincipal u, OrderService s, CancellationToken ct) => Move(id, OrderStatus.Returned, null, u, s, ct)).RequirePermission(Permissions.OrdersManage);
         m.MapPost("/orders/{id:guid}/cancel", Cancel).RequirePermission(Permissions.OrdersManage);
         m.MapPost("/orders/{id:guid}/cash-collected", CashCollected).RequirePermission(Permissions.OrdersManage);
+        m.MapGet("/dashboard", Dashboard).RequirePermission(Permissions.OrdersRead);
         m.MapGet("/settings", GetSettings).RequirePermission(Permissions.CatalogRead);
         m.MapPut("/settings", PutSettings).RequirePermission(Permissions.SettingsManage);
         return app;
@@ -156,6 +158,32 @@ public static class OrderEndpoints
             TransitionOutcome.InvalidTransition => Results.Problem(statusCode: 409, title: "Cash can only be recorded once, after the order is delivered."),
             _ => Results.Problem(statusCode: 409, title: "The order was changed by someone else. Reload and try again.")
         };
+    }
+
+    private static async Task<IResult> Dashboard(PlatformDbContext db, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var byStatus = await db.Orders.AsNoTracking().GroupBy(o => o.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count(), Total = g.Sum(o => o.TotalMinor) }).ToListAsync(ct);
+        OrderStatus[] counted = [OrderStatus.Placed, OrderStatus.Confirmed, OrderStatus.Shipped, OrderStatus.Delivered];
+        var sales = byStatus.Where(x => counted.Contains(x.Status)).Sum(x => x.Total);
+        var cashToCollect = await db.Orders.AsNoTracking().Where(o => o.Status == OrderStatus.Delivered && o.CashCollectedAtUtc == null)
+            .SumAsync(o => (long?)o.TotalMinor, ct) ?? 0;
+        var since = now.Date.AddDays(-13);
+        var daily = await db.Orders.AsNoTracking().Where(o => o.CreatedAtUtc >= since && o.Status != OrderStatus.Cancelled)
+            .GroupBy(o => o.CreatedAtUtc.Date).Select(g => new { Day = g.Key, Orders = g.Count(), Sales = g.Sum(o => o.TotalMinor) })
+            .OrderBy(x => x.Day).ToListAsync(ct);
+        var activeProducts = await db.Products.CountAsync(p => p.Status == ProductStatus.Active, ct);
+        var lowStock = await db.InventoryItems.CountAsync(i => i.OnHand - i.Reserved <= 3, ct);
+        var recent = await db.Orders.AsNoTracking().OrderByDescending(o => o.CreatedAtUtc).Take(5)
+            .Select(o => new { o.OrderId, o.Number, o.Status, o.CustomerName, o.TotalMinor, o.CurrencyCode, o.CreatedAtUtc }).ToListAsync(ct);
+        return Results.Ok(new
+        {
+            byStatus = byStatus.Select(x => new { Status = x.Status.ToString(), x.Count, TotalMinor = x.Total }),
+            SalesMinor = sales, CashToCollectMinor = cashToCollect, ActiveProducts = activeProducts, LowStockVariants = lowStock,
+            daily = daily.Select(x => new { Day = x.Day.ToString("yyyy-MM-dd"), x.Orders, SalesMinor = x.Sales }),
+            recent = recent.Select(o => new { o.OrderId, o.Number, Status = o.Status.ToString(), o.CustomerName, o.TotalMinor, o.CurrencyCode, o.CreatedAtUtc })
+        });
     }
 
     // ---------- Merchant: settings ----------

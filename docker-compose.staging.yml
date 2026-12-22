@@ -1,0 +1,61 @@
+# One-server staging/pilot stack: SQL Server, a one-shot migration job, the API, and the HTTPS edge.
+#   cp .env.example .env   (fill it in)   then   docker compose -f docker-compose.staging.yml up -d --build
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD}
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., dockerfile: Dockerfile.api }
+    command: ["migrate"]
+    environment: &api-env
+      ConnectionStrings__Platform: "Server=db,1433;Database=FashionPlatform;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Tenancy__RootDomain: ${ROOT_DOMAIN}
+      Tls__AskKey: ${TLS_ASK_KEY}
+      Proxy__TrustForwardedHeaders: "true"
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ., dockerfile: Dockerfile.api }
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    # No published port: the API is reachable only through the edge.
+
+  edge:
+    build: { context: ., dockerfile: Dockerfile.edge }
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL}
+      TLS_ASK_KEY: ${TLS_ASK_KEY}
+      ROOT_DOMAIN: ${ROOT_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  sql-data:
+  caddy-data:

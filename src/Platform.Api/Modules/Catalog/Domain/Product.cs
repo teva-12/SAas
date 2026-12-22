@@ -13,6 +13,8 @@ public sealed class Product : ITenantOwned
     public required string Name { get; set; }
     public required string Slug { get; set; }
     public string? Description { get; set; }
+    /// <summary>Which silhouette the try-on uses: top, dress, pants or skirt. Empty means try-on is off for this product.</summary>
+    public string? GarmentType { get; set; }
     public ProductStatus Status { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; }

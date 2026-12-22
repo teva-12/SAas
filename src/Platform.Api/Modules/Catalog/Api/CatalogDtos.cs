@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace Platform.Modules.Catalog.Api;
 
 public sealed record VariantInput(string? Sku, string? Size, string? Color, long PriceMinor, long? CompareAtPriceMinor);
-public sealed record CreateProductRequest(string? Name, string? Slug, string? Description, Guid? CategoryId, List<VariantInput>? Variants);
-public sealed record UpdateProductRequest(string? Name, string? Description, Guid? CategoryId);
+public sealed record CreateProductRequest(string? Name, string? Slug, string? Description, Guid? CategoryId, List<VariantInput>? Variants, string? GarmentType = null);
+public sealed record UpdateProductRequest(string? Name, string? Description, Guid? CategoryId, string? GarmentType = null);
 public sealed record UpdateVariantRequest(string? Size, string? Color, long PriceMinor, long? CompareAtPriceMinor, bool IsActive);
 public sealed record CreateCategoryRequest(string? Name, string? Slug, Guid? ParentId, int SortOrder);
 public sealed record AddImageRequest(string? Url, string? AltText, int SortOrder);
@@ -36,6 +36,13 @@ public static partial class CatalogRules
         if (color is { Length: > 32 }) e[K("color")] = ["At most 32 characters."];
         if (price < 1 || price > MaxPriceMinor) e[K("priceMinor")] = ["Price must be a positive integer in minor units (e.g. piastres)."];
         if (compareAt is { } c && (c <= price || c > MaxPriceMinor)) e[K("compareAtPriceMinor")] = ["Must be greater than the price."];
+    }
+
+    public static readonly HashSet<string> GarmentTypes = ["top", "dress", "pants", "skirt"];
+
+    public static void GarmentType(Dictionary<string, string[]> e, string? value)
+    {
+        if (value is not null && !GarmentTypes.Contains(value)) e["garmentType"] = ["One of: top, dress, pants, skirt."];
     }
 
     public static bool IsHttpsUrl(string? s) =>

@@ -66,19 +66,23 @@ function draw(ctx, shape, type, color, f) {
   ctx.restore();
 }
 
-export default function TryOn() {
+/**
+ * Live try-on. Props: garments (list of {id,name,type,color}), onUseSize(size) called when the shopper accepts
+ * the suggested size, and title. With a single garment the picker is hidden (product page mode).
+ */
+export default function TryOn({ garments = GARMENTS, onUseSize, useSizeLabel = "Use this size" }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
-  const s = useRef({ lm: null, stream: null, raf: 0, run: false, smooth: null, last: -1, samples: [], measuring: false, hint: "", garment: GARMENTS[0], height: 170 });
+  const s = useRef({ lm: null, stream: null, raf: 0, run: false, smooth: null, last: -1, samples: [], measuring: false, hint: "", garment: garments[0], height: 170 });
   const [status, setStatus] = useState("idle"); // idle | loading | live | error
   const [hint, setHint] = useState("");
-  const [garmentId, setGarmentId] = useState(GARMENTS[0].id);
+  const [garmentId, setGarmentId] = useState(garments[0].id);
   const [height, setHeight] = useState(170);
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
 
-  useEffect(() => { s.current.garment = GARMENTS.find((g) => g.id === garmentId); }, [garmentId]);
+  s.current.garment = garments.find((g) => g.id === garmentId) ?? garments[0]; // follows prop changes such as a new colour
   useEffect(() => { s.current.height = Number(height) || 170; }, [height]);
   useEffect(() => () => { stop(); s.current.lm?.close(); }, []);
 
@@ -216,14 +220,18 @@ export default function TryOn() {
           : <button className="btn" onClick={start} disabled={status === "loading"}>{status === "loading" ? "Starting..." : "Start live try-on"}</button>}
         {error && <p className="err" role="alert">{error}</p>}
 
-        <h2>Pick a piece</h2>
-        <div className="picks">
-          {GARMENTS.map((g) => (
-            <button key={g.id} className={"pick" + (g.id === garmentId ? " on" : "")} aria-pressed={g.id === garmentId} onClick={() => setGarmentId(g.id)}>
-              <i style={{ background: g.color }} />{g.name}
-            </button>
-          ))}
-        </div>
+        {garments.length > 1 && (
+          <>
+            <h2>Pick a piece</h2>
+            <div className="picks">
+              {garments.map((g) => (
+                <button key={g.id} className={"pick" + (g.id === garmentId ? " on" : "")} aria-pressed={g.id === garmentId} onClick={() => setGarmentId(g.id)}>
+                  <i style={{ background: g.color }} />{g.name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         <h2>Find my size</h2>
         <label className="fld">Your height (cm)
@@ -239,10 +247,10 @@ export default function TryOn() {
             <b>Suggested size: {result.size}</b>
             {result.alt && <span>Between {result.size} and {result.alt}. Choose by how loose you like the fit.</span>}
             <small>Estimated shoulder width {result.cm.toFixed(1)} cm. This is an estimate from one camera, so check the size chart too.</small>
+            {onUseSize && <button className="btn" onClick={() => onUseSize(result.size, result.alt)}>{useSizeLabel} {result.size}</button>}
           </div>
         )}
       </aside>
     </div>
   );
 }
-

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Platform.Modules.Audit.Domain;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Inventory.Domain;
@@ -87,6 +88,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.HasAlternateKey(x => new { x.TenantId, x.ProductId });
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.Slug).HasMaxLength(220).IsRequired();
+        b.Property(x => x.GarmentType).HasMaxLength(16);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.PublishedAtUtc).HasColumnType("datetime2(3)");
@@ -293,5 +295,21 @@ public sealed class StoreSettingsConfiguration : IEntityTypeConfiguration<StoreS
         b.Property(x => x.TenantId).ValueGeneratedNever();
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEvent>
+{
+    public void Configure(EntityTypeBuilder<AuditEvent> b)
+    {
+        b.ToTable("AuditEvents");
+        b.HasKey(x => x.AuditEventId);
+        b.Property(x => x.Action).HasMaxLength(64).IsRequired();
+        b.Property(x => x.TargetType).HasMaxLength(32);
+        b.Property(x => x.TargetId).HasMaxLength(64);
+        b.Property(x => x.Detail).HasMaxLength(400);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc, x.AuditEventId }).IsDescending(false, true, true);
     }
 }

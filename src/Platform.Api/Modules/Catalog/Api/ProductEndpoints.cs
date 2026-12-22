@@ -58,7 +58,7 @@ public static class ProductEndpoints
     private static object VariantDto(ProductVariant v) => new { v.VariantId, v.Sku, v.Size, v.Color, v.PriceMinor, v.CompareAtPriceMinor, v.CurrencyCode, v.IsActive };
     private static object ToDetail(Product p) => new
     {
-        p.ProductId, p.Name, p.Slug, p.Description, Status = p.Status.ToString(), p.CategoryId,
+        p.ProductId, p.Name, p.Slug, p.Description, p.GarmentType, Status = p.Status.ToString(), p.CategoryId,
         p.PublishedAtUtc, p.CreatedAtUtc, p.UpdatedAtUtc,
         Variants = p.Variants.OrderBy(v => v.Sku).Select(VariantDto),
         Images = p.Images.OrderBy(i => i.SortOrder).Select(i => new { i.ImageId, i.Url, i.AltText, i.SortOrder })
@@ -148,6 +148,7 @@ public static class ProductEndpoints
         var slug = (req.Slug ?? "").Trim().ToLowerInvariant();
         CatalogRules.Slug(e, "slug", slug);
         if (req.Description is { Length: > 20000 }) e["description"] = ["Too long."];
+        CatalogRules.GarmentType(e, req.GarmentType);
         var inputs = req.Variants ?? [];
         if (inputs.Count > MaxVariants) e["variants"] = [$"At most {MaxVariants} variants."];
         for (var i = 0; i < inputs.Count && i < MaxVariants; i++)
@@ -165,7 +166,7 @@ public static class ProductEndpoints
         var product = new Product
         {
             ProductId = Guid.NewGuid(), CategoryId = req.CategoryId, Name = req.Name!.Trim(), Slug = slug,
-            Description = req.Description, Status = ProductStatus.Draft, CreatedAtUtc = now, UpdatedAtUtc = now
+            Description = req.Description, GarmentType = req.GarmentType, Status = ProductStatus.Draft, CreatedAtUtc = now, UpdatedAtUtc = now
         };
         foreach (var v in inputs)
             product.Variants.Add(new ProductVariant
@@ -184,11 +185,12 @@ public static class ProductEndpoints
         var e = new Dictionary<string, string[]>();
         CatalogRules.Required(e, "name", req.Name, 200);
         if (req.Description is { Length: > 20000 }) e["description"] = ["Too long."];
+        CatalogRules.GarmentType(e, req.GarmentType);
         if (e.Count > 0) return Results.ValidationProblem(e);
         var p = await db.Products.FirstOrDefaultAsync(x => x.ProductId == id, ct);
         if (p is null) return Results.NotFound();
         if (req.CategoryId is { } cid && !await db.Categories.AnyAsync(c => c.CategoryId == cid, ct)) return Invalid("categoryId", "Category not found.");
-        p.Name = req.Name!.Trim(); p.Description = req.Description; p.CategoryId = req.CategoryId; p.UpdatedAtUtc = Now(clock);
+        p.Name = req.Name!.Trim(); p.Description = req.Description; p.GarmentType = req.GarmentType; p.CategoryId = req.CategoryId; p.UpdatedAtUtc = Now(clock);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }

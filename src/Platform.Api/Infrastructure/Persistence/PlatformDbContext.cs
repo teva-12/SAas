@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Platform.BuildingBlocks.TenantContext;
+using Platform.Modules.Audit.Domain;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Inventory.Domain;
@@ -28,6 +29,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<OrderEvent> OrderEvents => Set<OrderEvent>();
     public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();

@@ -1,0 +1,52 @@
+{
+	email {$ACME_EMAIL}
+	# A certificate is requested only for hostnames the API confirms belong to a live store or to the platform itself.
+	on_demand_tls {
+		ask http://api:8080/internal/tls-allowed?key={$TLS_ASK_KEY}
+	}
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		# Report-only first: switch to Content-Security-Policy after checking the browser console on every page, try-on included.
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'"
+		-Server
+	}
+
+	# The merchant dashboard lives only on the platform's own domain, never on a store's address.
+	@adminElsewhere {
+		path /admin /admin/*
+		not host {$ROOT_DOMAIN}
+	}
+	respond @adminElsewhere 404
+
+	# The API sees the original Host header, which is how it knows which store a request is for.
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@heavy path /wasm/* /models/*
+		header @heavy Cache-Control "public, max-age=604800"
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -43,6 +43,8 @@ public static class Roles
 
     private static readonly IReadOnlySet<string> None = new HashSet<string>();
 
+    public static IReadOnlyCollection<string> Codes => Map.Keys;
+
     public static bool IsValid(string role) => Map.ContainsKey(role);
 
     public static IReadOnlySet<string> PermissionsFor(string role) =>

@@ -70,3 +70,12 @@ jobs:
       - name: Audit production dependencies (informational)
         continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
+
+  images:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.api -t saas-api:ci .
+      - run: docker build -f Dockerfile.edge -t saas-edge:ci .

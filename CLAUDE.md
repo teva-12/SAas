@@ -16,7 +16,10 @@ ASP.NET Core 10 (minimal APIs), EF Core 10, SQL Server; React 18 + Vite in `web/
 ## Current state
 See `docs/architecture.md` (module status) and `docs/ROADMAP.md` (milestones, M1 backlog in order). Update the "Current focus" line below at the end of every work session.
 
-**Current focus:** M1 commerce core. Done: inventory (ADR 0008), cart quote, cash-on-delivery checkout, orders lifecycle (ADR 0009). Next: merchant dashboard (React) and wiring the storefront to the API.
+**Current focus:** M2 pilot readiness. Done: camera consent, legal templates, health probes, Docker/Caddy stack (ADR 0010), team management with roles and an audit log (ADR 0011). Next: Arabic dashboard, domain management with DNS verification, httpOnly refresh cookie, email delivery (password reset, notices), then the pilot checklist in `docs/DEPLOYMENT.md`.
+
+## Demo
+See `docs/DEMO.md`: `dotnet run --project src/Platform.Api -- seed-demo` creates three fictional stores; storefronts run at `http://<slug>.localhost:5173` (`*.localhost` is a secure context, so the camera works).
 
 ## Environment (owner's machine)
 Windows, Developer PowerShell. SQL Server on `.` with Windows auth. Databases: `FashionPlatform` (dev) and `FashionPlatform_Tests` (wiped by tests; never point tests elsewhere). Secrets via `dotnet user-secrets` (`Jwt:SigningKey`, `ConnectionStrings:Platform`). Dev API: `http://localhost:51520`. Web: `http://localhost:5173`.

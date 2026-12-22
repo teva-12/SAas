@@ -14,6 +14,16 @@ public static class StorefrontEndpoints
 
         g.MapGet("/whoami", (ITenantContext t) => Results.Ok(new { t.TenantId, t.Source }));
 
+        // What the storefront needs to render itself: name, language, currency and shipping rules.
+        g.MapGet("/store", async (ITenantContext t, PlatformDbContext db, CancellationToken ct) =>
+        {
+            var id = t.TenantId ?? throw new TenantNotResolvedException();
+            var store = await db.Tenants.AsNoTracking().Where(x => x.TenantId == id)
+                .Select(x => new { x.Name, x.Slug, x.Locale, x.CurrencyCode }).FirstAsync(ct);
+            var s = await db.StoreSettings.AsNoTracking().FirstOrDefaultAsync(ct);
+            return Results.Ok(new { store.Name, store.Slug, store.Locale, store.CurrencyCode, ShippingFeeMinor = s?.ShippingFeeMinor ?? 0, s?.FreeShippingOverMinor });
+        });
+
         g.MapGet("/categories", async (PlatformDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Categories.AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
                 .Select(c => new { c.CategoryId, c.ParentId, c.Name, c.Slug }).ToListAsync(ct)));
@@ -38,9 +48,9 @@ public static class StorefrontEndpoints
             var rows = await query.OrderByDescending(p => p.CreatedAtUtc).ThenByDescending(p => p.ProductId)
                 .Select(p => new
                 {
-                    p.ProductId, p.Name, p.Slug, p.CreatedAtUtc,
+                    p.ProductId, p.Name, p.Slug, p.GarmentType, p.CreatedAtUtc,
                     Image = p.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(),
-                    Variants = p.Variants.Where(v => v.IsActive).Select(v => new { v.Size, v.PriceMinor, v.CurrencyCode }).ToList()
+                    Variants = p.Variants.Where(v => v.IsActive).Select(v => new { v.Size, v.Color, v.PriceMinor, v.CurrencyCode }).ToList()
                 })
                 .Take(take + 1).ToListAsync(ct);
 
@@ -50,7 +60,8 @@ public static class StorefrontEndpoints
             {
                 items = page.Select(r => new
                 {
-                    r.ProductId, r.Name, r.Slug, ImageUrl = r.Image,
+                    r.ProductId, r.Name, r.Slug, r.GarmentType, ImageUrl = r.Image,
+                    Colors = r.Variants.Select(v => v.Color).Where(c => c != null).Distinct().ToList(),
                     PriceFromMinor = r.Variants.Min(v => v.PriceMinor),
                     CurrencyCode = r.Variants[0].CurrencyCode,
                     Sizes = r.Variants.Select(v => v.Size).Where(s => s != null).Distinct().ToList()
@@ -71,7 +82,7 @@ public static class StorefrontEndpoints
                 .ToDictionaryAsync(i => i.VariantId, i => i.OnHand - i.Reserved, ct);
             return Results.Ok(new
             {
-                p.ProductId, p.Name, p.Slug, p.Description,
+                p.ProductId, p.Name, p.Slug, p.Description, p.GarmentType,
                 Category = p.Category is null ? null : new { p.Category.Name, p.Category.Slug },
                 Variants = variants.Select(v => new { v.VariantId, v.Sku, v.Size, v.Color, v.PriceMinor, v.CompareAtPriceMinor, v.CurrencyCode, InStock = available.GetValueOrDefault(v.VariantId) > 0 }),
                 Images = p.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Url, i.AltText })

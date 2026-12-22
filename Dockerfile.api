@@ -1,0 +1,16 @@
+# API image. Build context: the repository root.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY src/Platform.Api/Platform.Api.csproj src/Platform.Api/
+RUN dotnet restore src/Platform.Api/Platform.Api.csproj
+COPY src/ src/
+RUN dotnet publish src/Platform.Api/Platform.Api.csproj -c Release -o /app --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+COPY --from=build /app .
+ENV ASPNETCORE_URLS=http://+:8080 ASPNETCORE_ENVIRONMENT=Production DOTNET_EnableDiagnostics=0
+USER app
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Platform.Api.dll"]

@@ -61,7 +61,7 @@ public static class AuthEndpoints
             if (CurrentUser.GetUserId(user) is not { } userId) return Results.Unauthorized();
             var items = await db.TenantMemberships.AsNoTracking()
                 .Where(m => m.UserId == userId && m.Status == MembershipStatus.Active && m.Tenant.Status == TenantStatus.Active)
-                .Select(m => new { m.TenantId, m.Tenant.Slug, m.Tenant.Name, Role = m.RoleCode })
+                .Select(m => new { m.TenantId, m.Tenant.Slug, m.Tenant.Name, m.Tenant.CurrencyCode, m.Tenant.Locale, Role = m.RoleCode })
                 .ToListAsync(ct);
             return Results.Ok(items);
         }).RequireAuthorization();
